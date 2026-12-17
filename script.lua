@@ -15,7 +15,7 @@ local CONFIG = {
     DISTANCIA_MAX = 500,
     INTERVALO_TIRO = 0.35,
     FOV_TIRO = 19,
-    
+
     ARMAS = {
         "DefaultCrossbow",
         "TwinstringStriker",
@@ -26,7 +26,11 @@ local CONFIG = {
         "ExquisiteCrossbow",
         "ExperimentalCrossbow",
         "EvilEnderCrossbow",
-        "DoomcasterCrossbow"
+        "DoomcasterCrossbow",
+        "WingCrossbow",
+        "ShadowCrossbow",
+        "SawCrossbow",
+        "PumpCrossbow",
     }
 }
 
@@ -91,21 +95,21 @@ local ultimoTiro = 0
 local function getArmaEquipada()
     local character = LocalPlayer.Character
     local backpack = LocalPlayer:FindFirstChild("Backpack")
-    
+
     if character then
         for _, nome in ipairs(CONFIG.ARMAS) do
             local arma = character:FindFirstChild(nome)
             if arma then return arma, nome end
         end
     end
-    
+
     if backpack then
         for _, nome in ipairs(CONFIG.ARMAS) do
             local arma = backpack:FindFirstChild(nome)
             if arma then return arma, nome end
         end
     end
-    
+
     return nil, nil
 end
 
@@ -118,25 +122,25 @@ end
 local function getLobosVivos()
     local lobos = {}
     local camera = Workspace.CurrentCamera
-    
+
     for _, player in ipairs(Players:GetPlayers()) do
         if player == LocalPlayer then continue end
-        
+
         local character = player.Character
         if not character then continue end
-        
+
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if not humanoid or humanoid.Health <= 0 then continue end
-        
+
         local loboTag = character:FindFirstChild(CONFIG.TAG_LOBO, true)
         if not loboTag then continue end
-        
+
         local alvo = character:FindFirstChild(CONFIG.PARTE_ALVO)
         if not alvo then continue end
-        
+
         local distancia = (alvo.Position - camera.CFrame.Position).Magnitude
         if distancia > CONFIG.DISTANCIA_MAX then continue end
-        
+
         table.insert(lobos, {
             player = player,
             character = character,
@@ -144,7 +148,7 @@ local function getLobosVivos()
             distancia = distancia
         })
     end
-    
+
     table.sort(lobos, function(a, b) return a.distancia < b.distancia end)
     return lobos
 end
@@ -153,10 +157,10 @@ local function getLoboMaisProximoNaMira(lobos)
     local camera = Workspace.CurrentCamera
     local mouse = LocalPlayer:GetMouse()
     local centro = Vector2.new(mouse.X, mouse.Y)
-    
+
     local melhor = nil
     local menorDistancia = CONFIG.FOV_TIRO
-    
+
     for _, lobo in ipairs(lobos) do
         local pos, naTela = camera:WorldToViewportPoint(lobo.alvo.Position)
         if naTela then
@@ -167,7 +171,7 @@ local function getLoboMaisProximoNaMira(lobos)
             end
         end
     end
-    
+
     if not melhor and #lobos > 0 then return lobos[1] end
     return melhor
 end
@@ -175,14 +179,14 @@ end
 local function atirar(lobo)
     local weaponEvent = getWeaponEvent()
     if not weaponEvent then return false end
-    
+
     local alvo = lobo.alvo
     local posicaoLocal = alvo.CFrame:PointToObjectSpace(alvo.Position)
-    
+
     local ok, err = pcall(function()
         weaponEvent:FireServer("Fire", posicaoLocal, alvo)
     end)
-    
+
     if not ok then
         warn("❌ Erro ao atirar: " .. tostring(err))
         return false
@@ -200,13 +204,13 @@ end
 
 local function loopAutoShot()
     if not ativo then return end
-    
+
     local agora = tick()
     if agora - ultimoTiro < CONFIG.INTERVALO_TIRO then return end
-    
+
     local lobos = getLobosVivos()
     local loboAlvo = getLoboMaisProximoNaMira(lobos)
-    
+
     if loboAlvo then
         atualizarMira(loboAlvo)
         atirar(loboAlvo)
@@ -230,33 +234,33 @@ end
 
 local function ativar()
     if ativo then return end
-    
+
     local weaponEvent = getWeaponEvent()
     if not weaponEvent then
         warn("❌ Equipe uma crossbow primeiro!")
         return
     end
-    
+
     ativo = true
     atualizarUI(true)
-    
+
     if connLoop then connLoop:Disconnect() end
     connLoop = RunService.RenderStepped:Connect(loopAutoShot)
-    
+
     print("✅ Auto Shot Lobo ativado!")
 end
 
 local function desativar()
     if not ativo then return end
     ativo = false
-    
+
     atualizarUI(false)
-    
+
     if connLoop then
         connLoop:Disconnect()
         connLoop = nil
     end
-    
+
     print("⏹️ Auto Shot Lobo desativado!")
 end
 
